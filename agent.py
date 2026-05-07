@@ -11,6 +11,7 @@ import time
 load_dotenv()
 
 api_key = os.getenv("OPENROUTER_API_KEY")
+referer_url = os.getenv("RENDER_EXTERNAL_URL", "http://localhost:3000")
 
 llm = ChatOpenAI(
     model="deepseek/deepseek-chat",
@@ -18,7 +19,7 @@ llm = ChatOpenAI(
     base_url="https://openrouter.ai/api/v1",
     temperature=0,
     default_headers={
-        "HTTP-Referer": "http://localhost:3000",
+        "HTTP-Referer": referer_url,
         "X-Title": "Data Wrangler Agent",
     },
     max_retries=2,

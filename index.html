@@ -372,7 +372,7 @@
 
         try {
           // Start job
-          const startRes = await fetch("http://127.0.0.1:8000/wrangle", {
+          const startRes = await fetch("/wrangle", {
             method: "POST",
             body: formData,
           });
@@ -386,7 +386,7 @@
             await new Promise((r) => setTimeout(r, 2000));
 
             const statusRes = await fetch(
-              `http://127.0.0.1:8000/status/${job_id}`,
+              `/status/${job_id}`,
             );
             const data = await statusRes.json();
 
