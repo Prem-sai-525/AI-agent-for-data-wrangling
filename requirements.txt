@@ -1,0 +1,9 @@
+flask
+flask-cors
+pandas
+numpy
+langchain-openai
+langgraph
+python-dotenv
+gunicorn
+scikit-learn

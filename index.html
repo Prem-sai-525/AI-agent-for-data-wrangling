@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Data Wrangler Agent</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap");
+      body {
+        font-family: "Inter", sans-serif;
+      }
+
+      .glass-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(226, 232, 240, 0.8);
+      }
+
+      .drop-zone--over {
+        border-color: #3b82f6 !important;
+        background-color: #eff6ff !important;
+      }
+
+      @keyframes slideUp {
+        from {
+          opacity: 0;
+          transform: translateY(30px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .animate-slide-up {
+        animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+      .spinner {
+        border: 3px solid rgba(59, 130, 246, 0.15);
+        border-top: 3px solid #3b82f6;
+        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        animation: spin 1s linear infinite;
+      }
+
+      /* Progress step animation */
+      @keyframes pulse-dot {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.3;
+        }
+      }
+      .pulse-dot {
+        animation: pulse-dot 1.4s ease-in-out infinite;
+      }
+      .pulse-dot:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+      .pulse-dot:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+    </style>
+  </head>
+
+  <body
+    class="bg-[#f8fafc] text-slate-900 min-h-screen flex flex-col items-center justify-center p-6"
+  >
+    <div class="max-w-3xl w-full">
+      <!-- Header -->
+      <div class="text-center mb-10">
+        <div
+          class="inline-flex items-center justify-center p-3 bg-blue-600 rounded-2xl shadow-lg shadow-blue-200 mb-4"
+        >
+          <i data-lucide="bot" class="text-white w-8 h-8"></i>
+        </div>
+        <h1 class="text-4xl font-extrabold tracking-tight text-slate-900">
+          Data Wrangler Agent
+        </h1>
+        <p class="text-slate-500 mt-3 text-lg">
+          Upload any messy CSV. The AI will profile, analyse, and clean it
+          automatically.
+        </p>
+      </div>
+
+      <div
+        class="glass-card rounded-3xl shadow-2xl shadow-slate-200/60 p-8 md:p-12"
+      >
+        <!-- Drop Zone -->
+        <div
+          id="drop-zone"
+          class="relative group border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center transition-all duration-300 hover:border-blue-400 hover:bg-slate-50/50"
+        >
+          <input
+            type="file"
+            id="csvFile"
+            accept=".csv"
+            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          />
+
+          <div class="space-y-4 pointer-events-none">
+            <div
+              class="mx-auto w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform duration-300"
+            >
+              <i data-lucide="upload-cloud" class="text-blue-500 w-8 h-8"></i>
+            </div>
+            <div>
+              <p class="text-xl font-semibold text-slate-700">
+                Select your CSV file
+              </p>
+              <p class="text-sm text-slate-400 mt-1">or drag and drop here</p>
+            </div>
+            <p
+              id="file-name"
+              class="text-blue-600 font-medium text-sm hidden"
+            ></p>
+          </div>
+        </div>
+
+        <!-- File Info Card (shown after selection) -->
+        <div
+          id="file-info"
+          class="hidden mt-4 p-4 bg-blue-50 border border-blue-100 rounded-xl flex items-center gap-3"
+        >
+          <i
+            data-lucide="file-spreadsheet"
+            class="text-blue-500 w-5 h-5 shrink-0"
+          ></i>
+          <div class="flex-1 min-w-0">
+            <p
+              id="file-info-name"
+              class="text-sm font-semibold text-blue-900 truncate"
+            ></p>
+            <p id="file-info-size" class="text-xs text-blue-500"></p>
+          </div>
+          <button
+            onclick="clearFile()"
+            class="text-blue-400 hover:text-blue-600 transition-colors"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Action Button -->
+        <button
+          onclick="processData()"
+          id="wrangle-btn"
+          class="w-full mt-6 bg-slate-900 text-white py-4 px-6 rounded-xl font-bold text-lg hover:bg-black active:scale-[0.98] transition-all flex items-center justify-center gap-3 shadow-xl shadow-slate-200 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <span>Start Wrangling</span>
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </button>
+
+        <!-- Loading / Progress -->
+        <div
+          id="loading"
+          class="hidden mt-8 p-6 bg-slate-50 rounded-2xl border border-slate-100 space-y-4"
+        >
+          <div class="flex items-center gap-4">
+            <div class="spinner shrink-0"></div>
+            <div>
+              <p class="font-bold text-slate-800">Agent is working...</p>
+              <p class="text-sm text-slate-500">
+                This may take 20–40 seconds depending on file size.
+              </p>
+            </div>
+          </div>
+
+          <!-- Step indicators -->
+          <div class="space-y-2 pt-2">
+            <div
+              id="step-analyze"
+              class="flex items-center gap-3 text-sm text-slate-400"
+            >
+              <i data-lucide="search" class="w-4 h-4"></i>
+              <span>Step 1 — Profiling &amp; analysing columns</span>
+            </div>
+            <div
+              id="step-code"
+              class="flex items-center gap-3 text-sm text-slate-400"
+            >
+              <i data-lucide="code-2" class="w-4 h-4"></i>
+              <span>Step 2 — Generating cleaning code</span>
+            </div>
+            <div
+              id="step-exec"
+              class="flex items-center gap-3 text-sm text-slate-400"
+            >
+              <i data-lucide="play-circle" class="w-4 h-4"></i>
+              <span>Step 3 — Executing &amp; validating</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Error Banner -->
+        <div
+          id="error-banner"
+          class="hidden mt-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3"
+        >
+          <i
+            data-lucide="alert-circle"
+            class="text-red-500 w-5 h-5 shrink-0 mt-0.5"
+          ></i>
+          <div>
+            <p class="font-bold text-red-800">Processing failed</p>
+            <p id="error-message" class="text-sm text-red-600 mt-1"></p>
+          </div>
+        </div>
+
+        <!-- Results -->
+        <div id="result-section" class="hidden mt-8 space-y-6 animate-slide-up">
+          <!-- Summary card -->
+          <div class="p-6 bg-emerald-50 border border-emerald-100 rounded-2xl">
+            <div class="flex items-center gap-2 mb-4">
+              <i
+                data-lucide="check-circle"
+                class="text-emerald-500 w-5 h-5"
+              ></i>
+              <h3 class="font-bold text-emerald-900 text-lg">
+                Processing Complete
+              </h3>
+            </div>
+            <ul id="change-log" class="space-y-3"></ul>
+          </div>
+
+          <!-- Download -->
+          <a
+            id="download-link"
+            href="#"
+            class="flex items-center justify-center gap-2 w-full bg-emerald-600 text-white py-4 px-6 rounded-xl font-bold text-lg hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100"
+          >
+            <i data-lucide="download" class="w-5 h-5"></i>
+            Download Cleaned CSV
+          </a>
+
+          <!-- Reset -->
+          <button
+            onclick="resetUI()"
+            class="w-full py-3 rounded-xl border border-slate-200 text-slate-500 text-sm hover:bg-slate-50 transition-all"
+          >
+            ↩ Clean another file
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      lucide.createIcons();
+
+      const fileInput = document.getElementById("csvFile");
+      const dropZone = document.getElementById("drop-zone");
+      const fileInfo = document.getElementById("file-info");
+      const fileInfoName = document.getElementById("file-info-name");
+      const fileInfoSize = document.getElementById("file-info-size");
+      const fileNameTag = document.getElementById("file-name");
+
+      // File selection
+      fileInput.addEventListener("change", (e) => {
+        const f = e.target.files[0];
+        if (f) showFileInfo(f);
+      });
+
+      function showFileInfo(f) {
+        fileInfoName.textContent = f.name;
+        fileInfoSize.textContent = formatBytes(f.size);
+        fileInfo.classList.remove("hidden");
+        fileNameTag.classList.add("hidden");
+        document.getElementById("error-banner").classList.add("hidden");
+      }
+
+      function clearFile() {
+        fileInput.value = "";
+        fileInfo.classList.add("hidden");
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+      }
+
+      // Drag and drop
+      dropZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropZone.classList.add("drop-zone--over");
+      });
+      dropZone.addEventListener("dragleave", () =>
+        dropZone.classList.remove("drop-zone--over"),
+      );
+      dropZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("drop-zone--over");
+        const f = e.dataTransfer.files[0];
+        if (f && f.name.endsWith(".csv")) {
+          // Assign to the real input so FormData picks it up
+          const dt = new DataTransfer();
+          dt.items.add(f);
+          fileInput.files = dt.files;
+          showFileInfo(f);
+        } else {
+          showError("Only CSV files are supported.");
+        }
+      });
+
+      // Step highlight helper
+      function setActiveStep(stepId) {
+        ["step-analyze", "step-code", "step-exec"].forEach((id) => {
+          const el = document.getElementById(id);
+          el.classList.remove(
+            "text-blue-600",
+            "font-semibold",
+            "text-slate-400",
+          );
+          el.classList.add(id === stepId ? "text-blue-600" : "text-slate-400");
+          if (id === stepId) el.classList.add("font-semibold");
+        });
+      }
+
+      //  Error helper
+      function showError(msg) {
+        document.getElementById("error-message").textContent = msg;
+        document.getElementById("error-banner").classList.remove("hidden");
+        document.getElementById("loading").classList.add("hidden");
+        document.getElementById("result-section").classList.add("hidden");
+      }
+
+      // Reset
+      function resetUI() {
+        clearFile();
+        document.getElementById("result-section").classList.add("hidden");
+        document.getElementById("error-banner").classList.add("hidden");
+        document.getElementById("change-log").innerHTML = "";
+        document.getElementById("download-link").href = "#";
+      }
+
+      // Main action
+      async function processData() {
+        const wrangleBtn = document.getElementById("wrangle-btn");
+        const loading = document.getElementById("loading");
+        const resultSection = document.getElementById("result-section");
+        const changeLog = document.getElementById("change-log");
+        const downloadLink = document.getElementById("download-link");
+
+        if (!fileInput.files[0]) {
+          showError("Please select a CSV file first.");
+          return;
+        }
+
+        wrangleBtn.disabled = true;
+        loading.classList.remove("hidden");
+        resultSection.classList.add("hidden");
+        document.getElementById("error-banner").classList.add("hidden");
+        changeLog.innerHTML = "";
+
+        setActiveStep("step-analyze");
+
+        const formData = new FormData();
+        formData.append("file", fileInput.files[0]);
+
+        try {
+          // Start job
+          const startRes = await fetch("http://127.0.0.1:8000/wrangle", {
+            method: "POST",
+            body: formData,
+          });
+
+          const { job_id } = await startRes.json();
+
+          let done = false;
+
+          // Polling loop
+          while (!done) {
+            await new Promise((r) => setTimeout(r, 2000));
+
+            const statusRes = await fetch(
+              `http://127.0.0.1:8000/status/${job_id}`,
+            );
+            const data = await statusRes.json();
+
+            if (data.status === "processing") {
+              setActiveStep("step-code");
+            }
+
+            if (data.status === "done") {
+              setActiveStep("step-exec");
+
+              // Populate summary
+              if (data.summary) {
+                data.summary.forEach((point) => {
+                  const li = document.createElement("li");
+                  li.className =
+                    "flex items-start gap-3 text-emerald-800 text-sm";
+                  li.innerHTML = `<span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                        <span>${point}</span>`;
+                  changeLog.appendChild(li);
+                });
+              }
+
+              downloadLink.href = data.file_url;
+              downloadLink.setAttribute("download", "");
+
+              done = true;
+            }
+
+            if (data.status === "error") {
+              throw new Error(data.error);
+            }
+          }
+
+          loading.classList.add("hidden");
+          resultSection.classList.remove("hidden");
+        } catch (err) {
+          console.error(" Frontend error:", err);
+          showError(err.message);
+        } finally {
+          wrangleBtn.disabled = false;
+        }
+      }
+    </script>
+  </body>
+</html>
